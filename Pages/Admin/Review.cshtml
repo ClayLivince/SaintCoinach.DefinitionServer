@@ -1,0 +1,53 @@
+@page
+@model DefinitionServer.Pages.Admin.ReviewModel
+@{
+    ViewData["Title"] = "Review queue";
+}
+<h1>Review queue</h1>
+@if (Model.Message != null) { <div class="msg ok">@Model.Message</div> }
+
+<div class="card">
+    <table>
+        <thead><tr><th>Submitted (UTC)</th><th>User</th><th>Sheet</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in Model.Pending) {
+            <tr>
+                <td>@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td>@p.Username</td>
+                <td>@p.Sheet</td>
+                <td><a href="/Admin/Review?id=@p.Id"><button type="button" class="subtle">View diff</button></a></td>
+            </tr>
+        }
+        @if (Model.Pending.Count == 0) {
+            <tr><td colspan="4">Nothing waiting for review.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (Model.Selected != null) {
+    <div class="card">
+        <h1 style="font-size:16px;">@Model.Selected.Sheet — by @Model.Selected.Username</h1>
+        <div class="row" style="margin-bottom:12px;">
+            <form method="post" asp-page-handler="Approve" style="flex:0;">
+                <input type="hidden" name="id" value="@Model.Selected.Id" />
+                <button class="ok" type="submit">Approve &amp; publish</button>
+            </form>
+            <form method="post" asp-page-handler="Reject" style="flex:1;display:flex;gap:6px;">
+                <input type="hidden" name="id" value="@Model.Selected.Id" />
+                <input name="note" placeholder="rejection reason" />
+                <button class="danger" type="submit">Reject</button>
+            </form>
+        </div>
+        <div class="row">
+            <div>
+                <label>Current (published)</label>
+                <pre>@Model.CurrentText</pre>
+            </div>
+            <div>
+                <label>Proposed (submitted)</label>
+                <pre>@Model.ProposedText</pre>
+            </div>
+        </div>
+    </div>
+}

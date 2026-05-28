@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+
+# Runtime state: SQLite DB and the git-backed definition storage repo live here.
+# (Named App_Data, not data, so it can't collide with the source Data/ folder on
+# case-insensitive filesystems.)
+App_Data/
+
+# Local dev secrets (admin credentials). Production uses environment variables.
+appsettings.Development.json
+
+# IDE
+.vs/
+*.user

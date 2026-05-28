@@ -1,0 +1,39 @@
+@page "/Admin"
+@model DefinitionServer.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+<h1>Dashboard</h1>
+
+<div class="card">
+    <div class="grid">
+        <div><label>Current version</label><div class="stat">@Model.Version</div></div>
+        <div><label>Sheets</label><div class="stat">@Model.SheetCount</div></div>
+        <div><label>Users</label><div class="stat">@Model.UserCount</div></div>
+        <div><label>Pending review</label><div class="stat">@Model.PendingCount</div></div>
+    </div>
+    <label style="margin-top:12px;">Storage repo</label>
+    <code>@Model.RepoPath</code>
+</div>
+
+<div class="card">
+    <h1 style="font-size:16px;">Recent activity</h1>
+    <table>
+        <thead><tr><th>When (UTC)</th><th>User</th><th>Sheet</th><th>Status</th><th>Reason</th><th>Version</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.RecentAudit) {
+            <tr>
+                <td>@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td>@a.Username</td>
+                <td>@a.Sheet</td>
+                <td>@a.Status</td>
+                <td>@a.Reason</td>
+                <td>@a.ResultVersion</td>
+            </tr>
+        }
+        @if (Model.RecentAudit.Count == 0) {
+            <tr><td colspan="6">No activity yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

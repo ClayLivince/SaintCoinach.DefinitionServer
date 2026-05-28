@@ -1,0 +1,73 @@
+@page
+@model DefinitionServer.Pages.Admin.UsersModel
+@{
+    ViewData["Title"] = "Users";
+}
+<h1>Users</h1>
+@if (Model.Message != null) { <div class="msg ok">@Model.Message</div> }
+@if (Model.Error != null) { <div class="msg err">@Model.Error</div> }
+
+<div class="card">
+    <h1 style="font-size:16px;">Add user</h1>
+    <form method="post" asp-page-handler="Add">
+        <div class="row">
+            <div><label>Username</label><input name="username" required /></div>
+            <div><label>PIN</label><input name="pin" required /></div>
+            <div><label>Git name</label><input name="gitName" /></div>
+            <div><label>Git email</label><input name="gitEmail" /></div>
+            <div>
+                <label>Tier</label>
+                <select name="tier">
+                    <option value="1">1 — needs review</option>
+                    <option value="2">2 — auto-accept</option>
+                </select>
+            </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+            <div style="flex:0 0 auto;"><label>Admin?</label><input type="checkbox" name="isAdmin" value="true" style="width:auto;" /></div>
+            <div><label>Backend password (admins only)</label><input name="password" type="password" /></div>
+            <div style="flex:0 0 auto;"><label>&nbsp;</label><button type="submit">Add user</button></div>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr><th>User</th><th>Tier</th><th>Git identity</th><th>Active</th><th>Admin</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var u in Model.Users) {
+            <tr>
+                <td>@u.Username</td>
+                <td><span class="pill @(u.Tier == 2 ? "t2" : "t1")">Tier @u.Tier</span></td>
+                <td>@u.GitName &lt;@u.GitEmail&gt;</td>
+                <td>@(u.IsActive ? "yes" : "no")</td>
+                <td>@(u.IsAdmin ? "yes" : "")</td>
+                <td>
+                    <div class="row" style="gap:6px;">
+                        <form method="post" asp-page-handler="ToggleActive" style="flex:0;">
+                            <input type="hidden" name="id" value="@u.Id" />
+                            <button class="subtle" type="submit">@(u.IsActive ? "Disable" : "Enable")</button>
+                        </form>
+                        <form method="post" asp-page-handler="SetTier" style="flex:0;">
+                            <input type="hidden" name="id" value="@u.Id" />
+                            <input type="hidden" name="tier" value="@(u.Tier == 2 ? 1 : 2)" />
+                            <button class="subtle" type="submit">→ Tier @(u.Tier == 2 ? 1 : 2)</button>
+                        </form>
+                        <form method="post" asp-page-handler="ResetPin" style="flex:0;display:flex;gap:4px;">
+                            <input type="hidden" name="id" value="@u.Id" />
+                            <input name="pin" placeholder="new PIN" style="width:90px;" />
+                            <button class="subtle" type="submit">Reset PIN</button>
+                        </form>
+                        <form method="post" asp-page-handler="Delete" style="flex:0;" onsubmit="return confirm('Delete @u.Username?');">
+                            <input type="hidden" name="id" value="@u.Id" />
+                            <button class="danger" type="submit">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

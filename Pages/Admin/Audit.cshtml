@@ -1,0 +1,38 @@
+@page
+@model DefinitionServer.Pages.Admin.AuditModel
+@{
+    ViewData["Title"] = "Audit log";
+}
+<h1>Audit log</h1>
+
+<div class="card">
+    <form method="get" class="row">
+        <div><label>User</label><input name="user" value="@Model.FilterUser" /></div>
+        <div><label>Sheet</label><input name="sheet" value="@Model.FilterSheet" /></div>
+        <div style="flex:0 0 auto;"><label>&nbsp;</label><button type="submit">Filter</button></div>
+        <div style="flex:0 0 auto;"><label>&nbsp;</label><a href="/Admin/Audit"><button type="button" class="subtle">Clear</button></a></div>
+    </form>
+</div>
+
+<div class="card">
+    <table>
+        <thead><tr><th>When (UTC)</th><th>User</th><th>Sheet</th><th>Status</th><th>Reason</th><th>Version</th><th>Commit</th><th>IP</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Entries) {
+            <tr>
+                <td>@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td>@a.Username</td>
+                <td>@a.Sheet</td>
+                <td>@a.Status</td>
+                <td>@a.Reason</td>
+                <td>@a.ResultVersion</td>
+                <td>@(a.CommitHash == null ? "" : a.CommitHash[..Math.Min(8, a.CommitHash.Length)])</td>
+                <td>@a.Ip</td>
+            </tr>
+        }
+        @if (Model.Entries.Count == 0) {
+            <tr><td colspan="8">No matching entries.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

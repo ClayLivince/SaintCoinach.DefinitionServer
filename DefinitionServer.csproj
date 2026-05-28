@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DefinitionServer</RootNamespace>
+    <AssemblyName>DefinitionServer</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibGit2Sharp" Version="0.30.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.10" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <!--
+    Dev-only source reference to SaintCoinach, used purely for byte-identical
+    definition (de)serialization and round-trip validation (SheetDefinition.FromJson/ToJson).
+    These calls never touch imaging, so SaintCoinach's System.Drawing deps stay dormant.
+    For standalone deployment, `dotnet publish` bundles the compiled SaintCoinach.dll.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\SaintCoinach\SaintCoinach.csproj" />
+  </ItemGroup>
+
+</Project>
