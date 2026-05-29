@@ -8,18 +8,19 @@
 
 <div class="card">
     <table>
-        <thead><tr><th>Submitted (UTC)</th><th>User</th><th>Sheet</th><th></th></tr></thead>
+        <thead><tr><th>Submitted (UTC)</th><th>User</th><th>Kind</th><th>Key</th><th></th></tr></thead>
         <tbody>
         @foreach (var p in Model.Pending) {
             <tr>
                 <td>@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
                 <td>@p.Username</td>
+                <td>@p.Kind</td>
                 <td>@p.Sheet</td>
                 <td><a href="/Admin/Review?id=@p.Id"><button type="button" class="subtle">View diff</button></a></td>
             </tr>
         }
         @if (Model.Pending.Count == 0) {
-            <tr><td colspan="4">Nothing waiting for review.</td></tr>
+            <tr><td colspan="5">Nothing waiting for review.</td></tr>
         }
         </tbody>
     </table>
@@ -39,15 +40,35 @@
                 <button class="danger" type="submit">Reject</button>
             </form>
         </div>
-        <div class="row">
-            <div>
-                <label>Current (published)</label>
-                <pre>@Model.CurrentText</pre>
+        <label>Changes (@(Model.CurrentExists ? "vs. published" : "new sheet — all lines added"))</label>
+        @if (!TextDiff.HasChanges(Model.Diff)) {
+            <div class="msg ok">No differences — submission is identical to the published version.</div>
+        } else {
+            <div class="diff">
+                @foreach (var r in Model.Diff) {
+                    if (r.IsGap) {
+                        <div class="dl gap">@($"⋯ {r.GapCount} unchanged line(s) ⋯")</div>
+                    } else {
+                        var cls = r.Kind == TextDiff.Op.Insert ? "ins" : r.Kind == TextDiff.Op.Delete ? "del" : "eq";
+                        var sg = r.Kind == TextDiff.Op.Insert ? "+" : r.Kind == TextDiff.Op.Delete ? "-" : " ";
+                        <div class="dl @cls"><span class="ln">@r.OldNo</span><span class="ln">@r.NewNo</span><span class="sg">@sg</span><span class="tx">@r.Text</span></div>
+                    }
+                }
             </div>
-            <div>
-                <label>Proposed (submitted)</label>
-                <pre>@Model.ProposedText</pre>
+        }
+
+        <details style="margin-top:12px;">
+            <summary>Show full files</summary>
+            <div class="row" style="margin-top:8px;">
+                <div>
+                    <label>Current (published)</label>
+                    <pre>@Model.CurrentText</pre>
+                </div>
+                <div>
+                    <label>Proposed (submitted)</label>
+                    <pre>@Model.ProposedText</pre>
+                </div>
             </div>
-        </div>
+        </details>
     </div>
 }

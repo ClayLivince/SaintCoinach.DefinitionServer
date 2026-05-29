@@ -27,7 +27,7 @@ public class IndexModel : PageModel {
     public async Task OnGetAsync() {
         Version = _manifest.Version;
         RepoPath = _store.RepoPath;
-        SheetCount = _store.ListSheets().Count();
+        SheetCount = _store.ListFiles().Count(p => p.StartsWith(Services.DefinitionStore.DefinitionsDir + "/", StringComparison.Ordinal));
         UserCount = await _db.Users.CountAsync();
         PendingCount = await _db.PendingSubmissions.CountAsync(p => p.Status == SubmissionStatus.Pending);
         RecentAudit = await _db.AuditEntries.OrderByDescending(a => a.Timestamp).Take(15).ToListAsync();

@@ -41,6 +41,11 @@ public class AuditEntry {
 
     public int? UserId { get; set; }
     public string Username { get; set; } = string.Empty;
+
+    /// <summary>Resource kind: "definition" | "remark" | "iconversion".</summary>
+    public string Kind { get; set; } = "definition";
+
+    /// <summary>Resource key — sheet name, client type, or "IconRemarks" (human label for the target).</summary>
     public string Sheet { get; set; } = string.Empty;
 
     public SubmissionStatus Status { get; set; }
@@ -59,6 +64,11 @@ public class PendingSubmission {
 
     public int UserId { get; set; }
     public string Username { get; set; } = string.Empty;
+
+    /// <summary>Resource kind: "definition" | "remark". (Icon-version submits never queue — they auto-merge.)</summary>
+    public string Kind { get; set; } = "definition";
+
+    /// <summary>Resource key — sheet name or "IconRemarks".</summary>
     public string Sheet { get; set; } = string.Empty;
 
     /// <summary>Canonicalized definition text (already round-tripped through the parser).</summary>
@@ -77,4 +87,23 @@ public class Meta {
     [Key]
     public string Key { get; set; } = string.Empty;
     public string Value { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// One raw icon-version submission, kept verbatim so the authoritative (earliest-wins) map can be
+/// recomputed from scratch — the safeguard against a buggy/malicious client poisoning the history.
+/// </summary>
+public class IconVersionContribution {
+    public int Id { get; set; }
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+
+    public int UserId { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string ClientType { get; set; } = string.Empty;
+
+    /// <summary>Raw submitted map { "&lt;iconId&gt;": "&lt;gameVersion&gt;" } as received.</summary>
+    public string Json { get; set; } = string.Empty;
+
+    public int EntryCount { get; set; }
+    public string? Ip { get; set; }
 }

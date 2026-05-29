@@ -6,9 +6,10 @@ using Newtonsoft.Json.Linq;
 namespace DefinitionServer.Services;
 
 /// <summary>
-/// Holds the current manifest (version + per-sheet SHA-256) in memory. Built once at startup by
-/// hashing every stored file, then updated incrementally as submissions are accepted.
-/// The version string is decoupled from the game version: <c>yyyymmdd-vNNNN</c>.
+/// Holds the current manifest (version + per-file SHA-256) in memory, keyed by repo-relative path
+/// (e.g. <c>Definitions/Item.json</c>, <c>IconVersions/Global.json</c>, <c>IconRemarks.json</c>).
+/// Built once at startup by hashing every stored file, then updated incrementally as submissions
+/// are accepted. The version string is decoupled from the game version: <c>yyyymmdd-vNNNN</c>.
 /// </summary>
 public class ManifestService {
     private readonly ConcurrentDictionary<string, string> _hashes = new(StringComparer.Ordinal);
@@ -22,9 +23,9 @@ public class ManifestService {
     /// <summary>Rebuild the hash map from disk and set the starting version.</summary>
     public void Initialize(DefinitionStore store, string? persistedVersion) {
         _hashes.Clear();
-        foreach (var sheet in store.ListSheets()) {
-            if (store.TryReadSheet(sheet, out var text))
-                _hashes[sheet] = DefinitionCanonicalizer.HashText(text);
+        foreach (var path in store.ListFiles()) {
+            if (store.TryReadFile(path, out var text))
+                _hashes[path] = DefinitionCanonicalizer.HashText(text);
         }
         lock (_versionLock)
             _version = string.IsNullOrWhiteSpace(persistedVersion) ? NewVersionFor(DateTime.UtcNow, null) : persistedVersion!;
@@ -43,10 +44,10 @@ public class ManifestService {
     }
 
     /// <summary>
-    /// Apply an accepted sheet: refresh its hash and bump the version. Returns the new version.
+    /// Apply an accepted file: refresh its hash and bump the version. Returns the new version.
     /// </summary>
-    public string ApplyAccepted(string sheet, string canonicalJson) {
-        _hashes[sheet] = DefinitionCanonicalizer.HashText(canonicalJson);
+    public string ApplyAccepted(string relPath, string content) {
+        _hashes[relPath] = DefinitionCanonicalizer.HashText(content);
         lock (_versionLock) {
             _version = NewVersionFor(DateTime.UtcNow, _version);
             return _version;

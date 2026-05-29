@@ -39,6 +39,16 @@
         .pill.t1 { background: #fef0c7; color: #7a5a00; }
         .pill.t2 { background: #d8ecff; color: #14507f; }
         .pill.off { background: #eee; color: #777; }
+        .diff { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; border: 1px solid #d7dbe6; border-radius: 4px; overflow: auto; max-height: 480px; background: #fff; }
+        .dl { display: flex; white-space: pre; line-height: 1.5; }
+        .dl .ln { width: 46px; text-align: right; padding: 0 6px; color: #99a; background: #f3f5fa; user-select: none; flex: 0 0 auto; }
+        .dl .sg { width: 18px; text-align: center; color: #889; flex: 0 0 auto; }
+        .dl .tx { padding-right: 10px; flex: 1 1 auto; }
+        .dl.ins { background: #e6ffed; }
+        .dl.ins .sg { color: #1f7a3d; }
+        .dl.del { background: #ffeef0; }
+        .dl.del .sg { color: #b02b2b; }
+        .dl.gap { background: #f7f8fc; color: #889; font-style: italic; padding: 2px 10px; justify-content: center; }
     </style>
 </head>
 <body>
@@ -47,6 +57,7 @@
         @if (isAuthed) {
             <a href="/Admin">Dashboard</a>
             <a href="/Admin/Review">Review</a>
+            <a href="/Admin/IconVersions">Icon versions</a>
             <a href="/Admin/Users">Users</a>
             <a href="/Admin/Audit">Audit</a>
             <span class="spacer"></span>

@@ -5,16 +5,22 @@ using LibGit2Sharp;
 namespace DefinitionServer.Services;
 
 /// <summary>
-/// Git-backed storage for definition files. The working tree is the source of truth that
-/// clients pull from; every accepted submission is one commit authored as the submitting user,
-/// so the git history documents who changed what and when.
+/// Git-backed file storage. The working tree is the source of truth clients pull from; every
+/// accepted submission is one commit authored as the submitting user, so the git history documents
+/// who changed what and when.
 ///
-/// Reads go straight through the filesystem (cheap, lock-free). Writes/commits are serialized
-/// behind a lock because a LibGit2Sharp <see cref="Repository"/> is not thread-safe.
+/// Files are addressed by repo-relative path (forward-slash, e.g. <c>Definitions/Item.json</c>,
+/// <c>IconVersions/Global.json</c>, <c>IconRemarks.json</c>) — the same keys used in the manifest
+/// and mirrored locally on the client. Reads go straight through the filesystem (cheap, lock-free);
+/// writes/commits are serialized because a LibGit2Sharp <see cref="Repository"/> is not thread-safe.
 /// </summary>
 public class DefinitionStore {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     private static readonly object CommitLock = new();
+
+    public const string DefinitionsDir = "Definitions";
+    public const string IconVersionsDir = "IconVersions";
+    public const string RemarksFile = "IconRemarks.json";
 
     public string RepoPath { get; }
 
@@ -28,67 +34,72 @@ public class DefinitionStore {
     }
 
     /// <summary>
-    /// Initialize the repo (if needed) and seed it from <paramref name="seedSourceDir"/> on first run.
-    /// Idempotent: if the repo already has definition files, seeding is skipped.
+    /// Initialize the repo (if needed) and seed it on first run: definitions under
+    /// <c>Definitions/</c>, plus an empty <c>IconRemarks.json</c>. Idempotent.
     /// </summary>
     public void EnsureSeeded(string seedSourceDir) {
         Directory.CreateDirectory(RepoPath);
-
         if (!Repository.IsValid(RepoPath))
             Repository.Init(RepoPath);
 
-        var alreadyHasFiles = Directory.EnumerateFiles(RepoPath, "*.json", SearchOption.TopDirectoryOnly).Any();
-        if (alreadyHasFiles)
-            return;
+        var defDir = Path.Combine(RepoPath, DefinitionsDir);
+        if (!Directory.Exists(defDir)) {
+            if (!Directory.Exists(seedSourceDir))
+                throw new DirectoryNotFoundException($"Seed source not found: {seedSourceDir}");
 
-        if (!Directory.Exists(seedSourceDir))
-            throw new DirectoryNotFoundException($"Seed source not found: {seedSourceDir}");
-
-        foreach (var src in Directory.EnumerateFiles(seedSourceDir, "*.json", SearchOption.TopDirectoryOnly)) {
-            var text = File.ReadAllText(src);
-            File.WriteAllText(Path.Combine(RepoPath, Path.GetFileName(src)), text, Utf8NoBom);
+            Directory.CreateDirectory(defDir);
+            foreach (var src in Directory.EnumerateFiles(seedSourceDir, "*.json", SearchOption.TopDirectoryOnly)) {
+                var text = File.ReadAllText(src);
+                File.WriteAllText(Path.Combine(defDir, Path.GetFileName(src)), text, Utf8NoBom);
+            }
+            var gameVer = Path.Combine(seedSourceDir, "game.ver");
+            if (File.Exists(gameVer))
+                File.Copy(gameVer, Path.Combine(defDir, "game.ver"), overwrite: true);
         }
 
-        var gameVer = Path.Combine(seedSourceDir, "game.ver");
-        if (File.Exists(gameVer))
-            File.Copy(gameVer, Path.Combine(RepoPath, "game.ver"), overwrite: true);
+        var remarks = Path.Combine(RepoPath, RemarksFile);
+        if (!File.Exists(remarks))
+            File.WriteAllText(remarks, "{}", Utf8NoBom);
 
         lock (CommitLock) {
             using var repo = new Repository(RepoPath);
             Commands.Stage(repo, "*");
-            var sig = new Signature("DefinitionServer", "server@localhost", DateTimeOffset.Now);
-            repo.Commit("Seed definitions", sig, sig);
+            if (repo.RetrieveStatus(new StatusOptions()).IsDirty) {
+                var sig = new Signature("DefinitionServer", "server@localhost", DateTimeOffset.Now);
+                repo.Commit("Seed definitions and icon resources", sig, sig);
+            }
         }
     }
 
-    public IEnumerable<string> ListSheets() =>
-        Directory.EnumerateFiles(RepoPath, "*.json", SearchOption.TopDirectoryOnly)
-            .Select(p => Path.GetFileNameWithoutExtension(p)!)
-            .OrderBy(n => n, StringComparer.Ordinal);
+    /// <summary>All tracked <c>*.json</c> files, as repo-relative forward-slash paths.</summary>
+    public IEnumerable<string> ListFiles() =>
+        Directory.EnumerateFiles(RepoPath, "*.json", SearchOption.AllDirectories)
+            .Where(p => !p.Replace('\\', '/').Contains("/.git/"))
+            .Select(ToRelative)
+            .OrderBy(p => p, StringComparer.Ordinal);
 
-    public bool TryReadSheet(string sheet, out string text) {
+    public bool TryReadFile(string relPath, out string text) {
         text = string.Empty;
-        var path = SheetPath(sheet);
-        if (!IsInsideRepo(path) || !File.Exists(path))
+        if (!TryResolve(relPath, out var full) || !File.Exists(full))
             return false;
-        text = File.ReadAllText(path);
+        text = File.ReadAllText(full);
         return true;
     }
 
-    /// <summary>Write the canonical text for a sheet and commit it as the given author.</summary>
-    public CommitResult WriteAndCommit(string sheet, string canonicalJson, string authorName, string authorEmail, string message) {
-        var path = SheetPath(sheet);
-        if (!IsInsideRepo(path))
-            throw new InvalidOperationException($"Refusing to write outside repo: {sheet}");
+    /// <summary>Write a file (creating folders) and commit it as the given author.</summary>
+    public CommitResult WriteAndCommit(string relPath, string content, string authorName, string authorEmail, string message) {
+        if (!TryResolve(relPath, out var full))
+            throw new InvalidOperationException($"Refusing to write outside repo: {relPath}");
 
         lock (CommitLock) {
-            File.WriteAllText(path, canonicalJson, Utf8NoBom);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, content, Utf8NoBom);
 
             using var repo = new Repository(RepoPath);
-            Commands.Stage(repo, Path.GetFileName(path));
+            var rel = ToRelative(full);
+            Commands.Stage(repo, rel);
 
-            var status = repo.RetrieveStatus(new StatusOptions());
-            if (!status.IsDirty)
+            if (!repo.RetrieveStatus(new StatusOptions()).IsDirty)
                 return new CommitResult { Committed = false };
 
             var author = new Signature(
@@ -101,9 +112,18 @@ public class DefinitionStore {
         }
     }
 
-    private string SheetPath(string sheet) => Path.GetFullPath(Path.Combine(RepoPath, sheet + ".json"));
+    private string ToRelative(string fullPath) =>
+        Path.GetRelativePath(RepoPath, fullPath).Replace('\\', '/');
 
-    private bool IsInsideRepo(string fullPath) =>
-        fullPath.StartsWith(RepoPath + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
-        fullPath.StartsWith(RepoPath, StringComparison.Ordinal) && Path.GetDirectoryName(fullPath) == RepoPath;
+    private bool TryResolve(string relPath, out string fullPath) {
+        fullPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(relPath)) return false;
+        var safe = relPath.Replace('\\', '/').TrimStart('/');
+        var combined = Path.GetFullPath(Path.Combine(RepoPath, safe.Replace('/', Path.DirectorySeparatorChar)));
+        if (combined != RepoPath &&
+            !combined.StartsWith(RepoPath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            return false; // escaped the repo
+        fullPath = combined;
+        return true;
+    }
 }

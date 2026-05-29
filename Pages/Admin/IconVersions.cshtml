@@ -1,0 +1,57 @@
+@page
+@model DefinitionServer.Pages.Admin.IconVersionsModel
+@{
+    ViewData["Title"] = "Icon versions";
+}
+<h1>Icon versions</h1>
+@if (Model.Message != null) { <div class="msg ok">@Model.Message</div> }
+
+<div class="card">
+    <p style="font-size:13px;color:#555;">
+        Icon-version submissions auto-merge earliest-wins. Every raw submission is kept, so if the
+        published map ever looks wrong you can rebuild it from scratch with <b>Recompute</b>.
+    </p>
+    <table>
+        <thead><tr><th>Client type</th><th>Contributions</th><th>Contributors</th><th>Last (UTC)</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var c in Model.Clients) {
+            <tr>
+                <td>@c.ClientType</td>
+                <td>@c.Contributions</td>
+                <td>@c.Contributors</td>
+                <td>@c.Last.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td>
+                    <form method="post" asp-page-handler="Recompute" onsubmit="return confirm('Rebuild @c.ClientType from all raw contributions?');">
+                        <input type="hidden" name="clientType" value="@c.ClientType" />
+                        <button class="subtle" type="submit">Recompute</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (Model.Clients.Count == 0) {
+            <tr><td colspan="5">No icon-version contributions yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h1 style="font-size:16px;">Recent raw contributions</h1>
+    <table>
+        <thead><tr><th>When (UTC)</th><th>User</th><th>Client type</th><th>Entries</th><th>IP</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Recent) {
+            <tr>
+                <td>@r.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td>@r.Username</td>
+                <td>@r.ClientType</td>
+                <td>@r.EntryCount</td>
+                <td>@r.Ip</td>
+            </tr>
+        }
+        @if (Model.Recent.Count == 0) {
+            <tr><td colspan="5">Nothing yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

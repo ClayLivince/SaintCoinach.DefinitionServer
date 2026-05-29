@@ -20,8 +20,10 @@ public class ReviewModel : PageModel {
 
     public List<PendingSubmission> Pending { get; private set; } = new();
     public PendingSubmission? Selected { get; private set; }
+    public bool CurrentExists { get; private set; }
     public string CurrentText { get; private set; } = string.Empty;
     public string ProposedText { get; private set; } = string.Empty;
+    public List<TextDiff.Row> Diff { get; private set; } = new();
 
     [TempData] public string? Message { get; set; }
 
@@ -35,7 +37,10 @@ public class ReviewModel : PageModel {
             Selected = await _db.PendingSubmissions.FindAsync(id.Value);
             if (Selected != null && Selected.Status == SubmissionStatus.Pending) {
                 ProposedText = Selected.CanonicalJson;
-                CurrentText = _store.TryReadSheet(Selected.Sheet, out var t) ? t : "(no current file for this sheet)";
+                var path = SubmissionService.ResourcePath(Selected.Kind, Selected.Sheet);
+                CurrentExists = _store.TryReadFile(path, out var t);
+                CurrentText = CurrentExists ? t : "(no current file for this resource)";
+                Diff = TextDiff.Unified(CurrentExists ? t : string.Empty, ProposedText);
             } else {
                 Selected = null;
             }

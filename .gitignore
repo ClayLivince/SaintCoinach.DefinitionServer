@@ -1,6 +1,9 @@
 # Build output
 bin/
 obj/
+publish/
+publish.zip
+*.zip
 
 # Runtime state: SQLite DB and the git-backed definition storage repo live here.
 # (Named App_Data, not data, so it can't collide with the source Data/ folder on

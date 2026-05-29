@@ -17,7 +17,7 @@ var cfg = builder.Configuration;
 var repoPath = ResolvePath(cfg["Server:DefinitionsRepoPath"] ?? "", "App_Data/definitions");
 var dbPath = ResolvePath(cfg["Server:DatabasePath"] ?? "", "App_Data/server.db");
 var seedPath = ResolvePath(cfg["Server:SeedDefinitionsPath"] ?? "", "../../SaintCoinach/Definitions");
-var maxSubmitBytes = cfg.GetValue<long?>("Server:MaxSubmitBytes") ?? 1_048_576; // 1 MB
+var maxSubmitBytes = cfg.GetValue<long?>("Server:MaxSubmitBytes") ?? 33_554_432; // 32 MB (icon-version maps can be large)
 
 Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
 
@@ -73,8 +73,10 @@ app.MapGet("/", () => Results.Redirect("/Admin"));
 app.MapGet("/manifest.json", (ManifestService manifest) =>
     Results.Content(manifest.GetManifestJson(), "application/json"));
 
-app.MapGet("/definitions/{sheet}.json", (string sheet, DefinitionStore store) =>
-    store.TryReadSheet(sheet, out var text)
+// Generic file fetch by repo-relative path, e.g. /files/Definitions/Item.json,
+// /files/IconVersions/Global.json, /files/IconRemarks.json.
+app.MapGet("/files/{**path}", (string path, DefinitionStore store) =>
+    store.TryReadFile(path, out var text)
         ? Results.Content(text, "application/json")
         : Results.NotFound());
 
@@ -97,9 +99,10 @@ app.MapPost("/submit", async (HttpRequest req, SubmissionService submissions) =>
     }
 
     var ip = req.HttpContext.Connection.RemoteIpAddress?.ToString();
+    var kind = (string?)obj["kind"] ?? "definition";
+    var key = (string?)obj["key"] ?? (string?)obj["sheet"] ?? string.Empty; // 'sheet' kept for definition back-compat
     var outcome = await submissions.SubmitAsync(
-        (string?)obj["user"] ?? "", (string?)obj["pin"] ?? "",
-        (string?)obj["sheet"] ?? "", (string?)obj["json"] ?? "", ip);
+        (string?)obj["user"] ?? "", (string?)obj["pin"] ?? "", kind, key, (string?)obj["json"] ?? "", ip);
 
     return outcome.Ok
         ? Results.Json(new { ok = true, status = outcome.Status, newVersion = outcome.NewVersion, message = outcome.Message })
