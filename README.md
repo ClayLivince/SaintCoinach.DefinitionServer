@@ -311,3 +311,6 @@ Data under `/var/lib/definitionserver` is preserved across updates.
   (it's gitignored).
 - Behind a reverse proxy the audit log records the proxy's IP for every request unless forwarded
   headers are wired up.
+- All responses are sent with `Cache-Control: no-store` — the manifest must always be fresh, and file
+  URLs are stable while their content changes per version. If you put a CDN in front, do **not** add a
+  cache rule that overrides this, or clients will miss updates.

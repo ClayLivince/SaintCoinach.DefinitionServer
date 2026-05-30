@@ -62,6 +62,15 @@ using (var scope = app.Services.CreateScope()) {
     }
 }
 
+// Every response is dynamic (the manifest must always be fresh, and file URLs are stable but
+// their content changes per version). Tell any proxy/CDN never to cache, so a cached manifest
+// can't make clients miss updates — even where there's no CDN cache rule to rely on.
+app.Use(async (ctx, next) => {
+    ctx.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+    ctx.Response.Headers.Pragma = "no-cache";
+    await next();
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapRazorPages();
